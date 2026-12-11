@@ -20,6 +20,8 @@ javascript:(function(){
     console.log(pyList.split(/\s+/));
     var showEligible = confirm("Press Ok to show only eligible dogs, Cancel to show all dogs");
 
+    /* isPinkDog filter is a negative filter 
+     * - it should be called onlyPinkDog as it will filter out all non-Pink dog when true */
     var REQ = "//apps.pets.maricopa.gov/adoptPets/Home/AnimalGrid?sizeFilter=1&ageFilter=1&genderFilter=1&kennelNum=&env=https%3A%2F%2Fapps.pets.maricopa.gov%2FadoptPets" +
         "&fosterEligible=false&animalTypeFilter=All&isLongTimer=false&isReadyToday=false&breedFilter=Any%20Breed&pageNumber=";
     var REQ2 = "&animalId=&shelterFilter=";
@@ -71,7 +73,7 @@ javascript:(function(){
                     var loc = "";
                     var fee = "";
                     var isSick = false;
-                    var noPool = false;
+                    var surgeryDate = null;
                     var oldDoxyDate = "";
                     var doxyDays;
                     var age = "";
@@ -87,16 +89,19 @@ javascript:(function(){
                             let num = locF[locF.length-1];
                             switch (locSh.toLowerCase()) {
                                 case "east":
-                                    if (wing == "C" && Number(num) > 247) {
-                                        sickWing = true;
-                                    } else if ((wing == "Q") || (wing == "S" && Number(num) >= 206)) {
+                                    if (wing == "C" || wing == "Q" || wing == "S") {
                                         eligRestricted = true;
                                     }
                                     break;
                                 case "west":
+                                    /*
                                     if (wing == "H" || wing == "I") {
                                         sickWing = true;
                                     } else if ((wing == "Q") || (wing == "S")) {
+                                        eligRestricted = true;
+                                    }
+                                     */
+                                    if (wing == "H" || wing == "I" || wing == "Q" || wing == "S") {
                                         eligRestricted = true;
                                     }
                                     break;
@@ -106,6 +111,17 @@ javascript:(function(){
                         }
                         if (dc.innerText.trim().toLowerCase().startsWith("level")) {
                             level = dc.getElementsByClassName("d-block")[0].innerText.trim();
+                            /* Ideally, pink dogs should not show up in the list, but because they are 
+                             * contactless adoptable, they are shown
+                             *
+                             * County filter isPinkDog doesn't work to EXCLUDE pink dogs when false 
+                             *
+                             * Removing the entry from the list would mean we would have to adjust everything
+                             * Easier to continue and then just exclude it from the display
+                             */
+                            if (level == "PK") {
+                                console.log("Pink dog: " + dL[li].aId + " " + dL[li].name);
+                            }
                         }
                         if (dc.innerText.trim().toLowerCase().startsWith("age")) {
                             age = dc.getElementsByClassName("d-block")[0].innerText.trim();
@@ -160,10 +176,10 @@ javascript:(function(){
                                 pat = /surgery/i;
                                 if (pat.test(t)) {
                                     let SURGERY_DAYS = 10;
-                                    let surgDate = new Date(noteDate);
+                                    surgDate = new Date(noteDate);
                                     if (tdy <= surgDate.setDate(surgDate.getDate() + Number(SURGERY_DAYS))) {
-                                        console.log(dL[li].aId + " " + dL[li].name + ": Surgery within " + SURGERY_DAYS + " days (" + noteDate.toLocaleDateString() + ") - add no pool note");
-                                        noPool = true;    
+                                        console.log(dL[li].aId + " " + dL[li].name + ": Surgery within " + SURGERY_DAYS + " days (" + noteDate.toLocaleDateString() + ")");
+                                        surgeryDate = noteDate;    
                                     }
                                 }
                             }
@@ -178,9 +194,8 @@ javascript:(function(){
                     dL[li].isPuppy = isPuppy;
                     dL[li].fee = fee;
                     dL[li].isSick = isSick;
-                    dL[li].noPool = noPool;
+                    dL[li].surgeryDate = surgeryDate;
                     dL[li].oldDoxyDate = oldDoxyDate;
-                    dL[li].sickWing = sickWing;
 
                     if (li < dL.length - 1) {
                         document.write(">");
@@ -190,25 +205,16 @@ javascript:(function(){
                     } else {
                         console.log(dL);
                         document.open();
+                        dL = dL.filter(d=>d.level!="PK");
                         dL.sort((a, b) => a.loc.localeCompare(b.loc, 'en', { numeric: true }));
                         
                         let tdy = new Date();
                         let eligList = [];
-                        let notes = "";
-                        if (shel == "West") {
-                            notes = "<br>Sick Wing: H & I; Restricted Wing: S"; 
-                            if (showEligible) {
-                                dL = dL.filter(d=>(d.pyElig==true || (d.level=="G" && d.ignore==false && d.isPuppy==false && d.eligRestricted==false && d.sickWing==false)));
-                            } else {
-                                eligList = dL.filter(d=>(d.pyElig==true || (d.level=="G" && d.ignore==false && d.isPuppy==false && d.eligRestricted==false && d.sickWing==false)));
-                            }
+                        let notes = "<br>East Restricted Wings: C, S; West Restricted Wings: H, I, Q, S"; 
+                        if (showEligible) {
+                            dL = dL.filter(d=>(d.pyElig==true || (d.level=="G" && d.ignore==false && d.isPuppy==false && d.eligRestricted==false)));
                         } else {
-                            notes = "<br>Sick Wing: C248-C283; Restricted Kennels: S206+";
-                            if (showEligible) {
-                                dL = dL.filter(d=>(d.pyElig==true || (d.level=="G" && d.ignore==false && d.isPuppy==false && d.isSick==false && d.sickWing==false)));
-                            } else {
-                                eligList = dL.filter(d=>(d.pyElig==true || (d.level=="G" && d.ignore==false && d.isPuppy==false && d.isSick==false && d.sickWing==false)));
-                            }
+                            eligList = dL.filter(d=>(d.pyElig==true || (d.level=="G" && d.ignore==false && d.isPuppy==false && d.eligRestricted==false)));
                         }
                         let cnt = dL.length;
                         var bS = "<p>Community Walk " + shel + " Report Time: " + tdy.toLocaleDateString() + " " + tdy.toLocaleTimeString() + "<br>TOTAL ROWS: " + cnt + notes + "</p>";
@@ -227,11 +233,11 @@ javascript:(function(){
                                 rStr = "<tr style='background-color:lightblue'>";
                             }
                             if (d.eligRestricted) {
-                                stats.push("RESTRICTED KENNEL - Staff access needed");
+                                stats.push("RESTRICTED KENNEL - Non-public access needed");
                                 rStr = "<tr style='background-color:pink'>";
                             }
-                            if (d.noPool) {
-                                stats.push("<b style='color:red'>RECENT SURGERY - NO POOL/WATER PLAY</b>");
+                            if (d.surgeryDate) {
+                                stats.push("<b style='color:red'>RECENT SURGERY ON " + d.surgeryDate.toLocaleDateString() + "</b>");
                             }
 
                             if (!showEligible && eligList.find(e=>e.aId == d.aId) == undefined) {
