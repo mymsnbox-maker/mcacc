@@ -79,7 +79,7 @@ javascript:(function(){
                     var age = "";
                     var isPuppy;
                     var sickWing = false;
-                    var eligRestricted = false;
+                    var restricted = false;
                     var ignore = false;
                     for (let dc of doc.body.getElementsByClassName("mb-0")) {
                         if (dc.innerText.trim().toLowerCase().startsWith("location")) {
@@ -90,19 +90,12 @@ javascript:(function(){
                             switch (locSh.toLowerCase()) {
                                 case "east":
                                     if (wing == "C" || wing == "Q" || wing == "S") {
-                                        eligRestricted = true;
+                                        restricted = true;
                                     }
                                     break;
                                 case "west":
-                                    /*
-                                    if (wing == "H" || wing == "I") {
-                                        sickWing = true;
-                                    } else if ((wing == "Q") || (wing == "S")) {
-                                        eligRestricted = true;
-                                    }
-                                     */
                                     if (wing == "H" || wing == "I" || wing == "Q" || wing == "S") {
-                                        eligRestricted = true;
+                                        restricted = true;
                                     }
                                     break;
                                 default: ignore = true; break;
@@ -111,7 +104,7 @@ javascript:(function(){
                         }
                         if (dc.innerText.trim().toLowerCase().startsWith("level")) {
                             level = dc.getElementsByClassName("d-block")[0].innerText.trim();
-                            /* Ideally, pink dogs should not show up in the list, but because they are 
+                            /* Ideally, pink and orange dogs should not show up in the list, but because they are 
                              * contactless adoptable, they are shown
                              *
                              * County filter isPinkDog doesn't work to EXCLUDE pink dogs when false 
@@ -119,8 +112,8 @@ javascript:(function(){
                              * Removing the entry from the list would mean we would have to adjust everything
                              * Easier to continue and then just exclude it from the display
                              */
-                            if (level == "PK") {
-                                console.log("Pink dog: " + dL[li].aId + " " + dL[li].name);
+                            if (level == "PK" || level == "O") {
+                                console.log("Ineligible dog due to level " + level + ": " + dL[li].aId + " " + dL[li].name);
                             }
                         }
                         if (dc.innerText.trim().toLowerCase().startsWith("age")) {
@@ -187,7 +180,7 @@ javascript:(function(){
                     }
 
                     dL[li].loc = loc;
-                    dL[li].eligRestricted = eligRestricted;
+                    dL[li].restricted = restricted;
                     dL[li].ignore = ignore;
                     dL[li].level = level;
                     dL[li].age = age;
@@ -205,16 +198,16 @@ javascript:(function(){
                     } else {
                         console.log(dL);
                         document.open();
-                        dL = dL.filter(d=>d.level!="PK");
+                        dL = dL.filter(d=>d.level!="PK"&&d.level!="O");
                         dL.sort((a, b) => a.loc.localeCompare(b.loc, 'en', { numeric: true }));
                         
                         let tdy = new Date();
                         let eligList = [];
                         let notes = "<br>East Restricted Wings: C, S; West Restricted Wings: H, I, Q, S"; 
                         if (showEligible) {
-                            dL = dL.filter(d=>(d.pyElig==true || (d.level=="G" && d.ignore==false && d.isPuppy==false && d.eligRestricted==false)));
+                            dL = dL.filter(d=>(d.isSick==false && d.restricted==false && d.isPuppy==false && d.ignore==false && (d.pyElig==true || d.level=="G")));
                         } else {
-                            eligList = dL.filter(d=>(d.pyElig==true || (d.level=="G" && d.ignore==false && d.isPuppy==false && d.eligRestricted==false)));
+                            eligList = dL.filter(d=>(d.pyElig==true || d.level=="G"));
                         }
                         let cnt = dL.length;
                         var bS = "<p>Community Walk " + shel + " Report Time: " + tdy.toLocaleDateString() + " " + tdy.toLocaleTimeString() + "<br>TOTAL ROWS: " + cnt + notes + "</p>";
@@ -228,13 +221,17 @@ javascript:(function(){
                                 stats.push("Double Check - old doxy date (" + d.oldDoxyDate.toLocaleDateString() + ") & missing vet clearance note");
                                 rStr = "<tr style='background-color:lightgreen'>";
                             }
+                            if (d.isPuppy) {
+                                stats.push("TOO YOUNG");
+                                rStr = "<tr style='background-color:lightcoral'>";
+                            }
+                            if (d.restricted) {
+                                stats.push("RESTRICTED KENNEL");
+                                rStr = "<tr style='background-color:pink'>";
+                            }
                             if (d.isSick) {
                                 stats.push("SICK");
                                 rStr = "<tr style='background-color:lightblue'>";
-                            }
-                            if (d.eligRestricted) {
-                                stats.push("RESTRICTED KENNEL - Non-public access needed");
-                                rStr = "<tr style='background-color:pink'>";
                             }
                             if (d.surgeryDate) {
                                 stats.push("<b style='color:red'>RECENT SURGERY ON " + d.surgeryDate.toLocaleDateString() + "</b>");
